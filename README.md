@@ -97,6 +97,8 @@ DEV_LAN_ENABLED=false DEV_LLM_ENABLE_LIVE_CALLS=true python3 deploy/trial.py
 
 平台管理员通过 `PLATFORM_ADMIN_USER_IDS` 指定已注册账号的不可变 UUID，多个 ID 用逗号分隔。先注册、登录，从 `GET /api/auth/me` 的响应获取 `id`，写入 `.env` 后重新创建web/worker（本机试用使用上文对应的开启/关闭命令）。使用 ID 可以避免预设管理员用户名被抢注。未配置时没有平台管理员，注册请求不能自行指定权限；配置后可在管理员用量页查看token、估算费用并调整各项目额度。
 
+方案与规范的发布请求须携带 `base_version`：首次发布为 `null`，后续发布为草稿所基于的版本号。若其他负责人已发布更新，接口返回 409，需先合并最新版再发布；未提供字段返回 422。
+
 账号 API：`POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`。注册和登录接收 JSON `{"username":"...","password":"..."}`，返回 `id`、`username`、`is_admin`。未登录或会话过期访问 `/me` 返回 401；退出成功返回 204。人类会话通道的所有 POST 必须带 `X-CSRF-Protection: 1`；若请求有 Origin，则必须与服务同源，不开放跨域凭据请求。Vite 代理保留浏览器 Host，开发时使用相同校验。
 
 ## 智能体 HTTP 接入

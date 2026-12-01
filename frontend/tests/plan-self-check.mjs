@@ -176,6 +176,69 @@ try {
     app.unmount(); app = undefined
     groups++
   }
+  // A stale publication must retain the editor and require an explicit merge acknowledgement.
+  calls = []
+  let latestVersion = 1, postCount = 0
+  globalThis.fetch = async (path, options) => {
+    path = String(path); calls.push({ path, options })
+    const version = { id: `v${latestVersion}`, version: latestVersion, published_by: 'u1', published_at: '2026-11-12T00:00:00Z', change_note: '方案', content: clone(content) }
+    if (path.endsWith('/plan/versions') && options.method === 'GET') return {ok: true, status: 200, json: async () => [version]}
+    if (path.endsWith('/model-disclosure')) return {ok: true, status: 200, json: async () => ({ notice, project_consent: null, can_consent: true })}
+    if (path.endsWith('/plan/versions') && options.method === 'POST') {
+      postCount++
+      if (postCount === 1) { latestVersion = 2; return {ok: false, status: 409, json: async () => ({detail: '方案已被他人更新'})} }
+      return {ok: true, status: 201, json: async () => ({...version, id:'v3', version:3, ...JSON.parse(options.body)})}
+    }
+    throw new Error('Unexpected request ' + path)
+  }
+  app = renderer.createApp(Parent, { projectId: 'p1', accountId: 'u1', leader: true, members: [] }); app.mount(container)
+  await settle(); button('基于最新版本编辑').props.onClick(); await settle()
+  const question = all(container).find(n => n.type === 'textarea' && n.props.id.endsWith('-question'))
+  const note = all(container).find(n => n.type === 'textarea' && n.props.id.endsWith('-change-note'))
+  question.props['onUpdate:modelValue']('本地未发布修改'); note.props['onUpdate:modelValue']('保留说明'); await settle()
+  all(container).find(n => n.type === 'form').props.onSubmit({preventDefault(){}}); await settle()
+  assert.match(text(container), /草稿已保留/)
+  assert.equal(JSON.parse(calls.find(c => c.options.method === 'POST').options.body).base_version, 1)
+  button('刷新最新版').props.onClick(); await settle()
+  button('已合并，使用最新版作为基准').props.onClick(); await settle()
+  all(container).find(n => n.type === 'form').props.onSubmit({preventDefault(){}}); await settle()
+  const mergedRequest = JSON.parse(calls.filter(c => c.options.method === 'POST').at(-1).options.body)
+  assert.equal(mergedRequest.base_version, 2)
+  assert.equal(mergedRequest.content.research_question, '本地未发布修改')
+  assert.equal(mergedRequest.change_note, '保留说明')
+  assert.match(text(container), /方案第 3 版已发布/)
+  app.unmount(); app = undefined; groups++
+  const Spec = await loadComponent('SpecPanel')
+  calls = []; latestVersion = 1; postCount = 0
+  const item = {number:'W1', category:'writing', requirement:'原要求', check_method:'manual', positive_example:'', negative_example:'', template_resource_id:null}
+  globalThis.fetch = async (path, options) => {
+    path = String(path); calls.push({path, options})
+    const version = {id:`s${latestVersion}`, version:latestVersion, published_by:'u1', published_at:'2026-11-12T00:00:00Z', change_note:'规范', items:[clone(item)]}
+    if (path.endsWith('/spec/versions') && options.method === 'GET') return {ok:true,status:200,json:async()=>[version]}
+    if (path.endsWith('/spec/presets')) return {ok:true,status:200,json:async()=>({presets:[],templates:[]})}
+    if (path.endsWith('/resources')) return {ok:true,status:200,json:async()=>[]}
+    if (path.endsWith('/model-disclosure')) return {ok:true,status:200,json:async()=>({notice,project_consent:null,can_consent:false})}
+    if (path.endsWith('/spec/versions') && options.method === 'POST') {
+      postCount++
+      if (postCount === 1) {latestVersion = 2; return {ok:false,status:409,json:async()=>({detail:'规范已被他人更新'})}}
+      return {ok:true,status:201,json:async()=>({...version,id:'s3',version:3,...JSON.parse(options.body)})}
+    }
+    throw new Error('Unexpected request ' + path)
+  }
+  app = renderer.createApp(Spec, {projectId:'p1', accountId:'u1', leader:true}); app.mount(container); await settle()
+  const requirement = all(container).find(n => n.type === 'textarea' && n.props.id?.endsWith('-requirement'))
+  const specNote = all(container).find(n => n.type === 'textarea' && n.props.id?.endsWith('-change-note'))
+  requirement.props['onUpdate:modelValue']('本地规范修改'); specNote.props['onUpdate:modelValue']('本地规范说明'); await settle()
+  const draftForm = () => all(container).find(n => n.type === 'form' && n.props.class?.includes('draft-form'))
+  draftForm().props.onSubmit({preventDefault(){}}); await settle()
+  assert.match(text(container), /草稿已保留/)
+  assert.equal(JSON.parse(calls.find(c => c.path.endsWith('/spec/versions') && c.options.method === 'POST').options.body).base_version, 1)
+  button('刷新最新版').props.onClick(); await settle(); button('已合并，使用最新版作为基准').props.onClick(); await settle()
+  draftForm().props.onSubmit({preventDefault(){}}); await settle()
+  const specRequest = JSON.parse(calls.filter(c => c.path.endsWith('/spec/versions') && c.options.method === 'POST').at(-1).options.body)
+  assert.equal(specRequest.base_version, 2); assert.equal(specRequest.items[0].requirement, '本地规范修改'); assert.equal(specRequest.change_note, '本地规范说明')
+  assert.match(text(container), /规范 v3 已发布/)
+  app.unmount(); app = undefined; groups++
 } finally {
   app?.unmount(); globalThis.fetch = originalFetch; globalThis.document = originalDocument; globalThis.Document = originalDocumentClass; globalThis.ShadowRoot = originalShadowRoot
   await rm(directory, { recursive: true, force: true })

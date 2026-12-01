@@ -25,7 +25,7 @@ let items = [alert('submission_overdue'), alert('resubmission_overdue', { module
 const result = pid => ({ project_id: pid, evaluated_at: '2026-11-12T00:00:00Z', return_after_days: 3, items: clone(items) })
 const requestRows = ['r1', 'r2'].map(id => ({ id, project_id: 'p1', title: '协作需求' + id, content: '请核对资料', created_by: 'u1', target_user_id: 'u2', target_module_id: null, expected_by: null, status: 'open', accepted_by: null, created_at: '2026-11-01T00:00:00Z', messages: [] }))
 globalThis.document = { visibilityState: 'visible', addEventListener: (name, fn) => { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn) }, removeEventListener: (name, fn) => listeners.get(name)?.delete(fn) }
-globalThis.window = { location: { search: '', origin: 'http://test.invalid' }, history: { replaceState() {} }, dispatchEvent() {} }
+globalThis.window = { location: { search: '?project=p1', origin: 'http://test.invalid' }, history: { replaceState() {} }, dispatchEvent() {} }
 globalThis.Document = class {}; globalThis.ShadowRoot = class {}
 globalThis.setTimeout = (fn, delay) => { const id = ++timerId; timers.set(id, { fn, delay }); return id }
 globalThis.clearTimeout = id => timers.delete(id)
@@ -166,6 +166,8 @@ try {
   assert.doesNotMatch(text(container), /需求回应超时/)
   for (const pending of delayed.splice(0)) pending.resolve(); await settle()
   mode = 'normal'
+  // Account changes now return to the personal dashboard; reopen the project board.
+  button('项目看板').props.onClick(); await settle()
   groups++
 
   button('处理需求').props.onClick(); await settle()
