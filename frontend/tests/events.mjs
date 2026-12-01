@@ -24,7 +24,7 @@ const initial = [
 let rows = clone(initial), calls = [], timerId = 0, app, groups = 0, hold = false, delayed, fail = false
 const timers = new Set(), listeners = new Map()
 globalThis.document = { visibilityState: 'visible', addEventListener: (key, fn) => { if (!listeners.has(key)) listeners.set(key, new Set()); listeners.get(key).add(fn) }, removeEventListener: (key, fn) => listeners.get(key)?.delete(fn) }
-globalThis.window = { location: { search: '', origin: 'http://test.invalid' }, history: { replaceState() {} }, dispatchEvent() {} }
+globalThis.window = { location: { search: '?project=p1', origin: 'http://test.invalid' }, history: { replaceState() {} }, dispatchEvent() {} }
 globalThis.Document = class {}; globalThis.ShadowRoot = class {}
 globalThis.setTimeout = () => { const id = ++timerId; timers.add(id); return id }
 globalThis.clearTimeout = id => timers.delete(id)

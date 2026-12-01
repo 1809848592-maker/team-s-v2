@@ -1,0 +1,64 @@
+/* A calm, focused entry point for the research workspace. */
+.workspace {
+  --el-color-primary: #315f87;
+  color: #182f42;
+  background: #f2f7f9;
+}
+.workspace .workspace-header {
+  min-height: 76px;
+  padding: 18px clamp(24px, 4vw, 56px);
+  background: rgba(255, 255, 255, .92);
+  border-color: #dce7eb;
+}
+.workspace .wordmark { color: #182f42; }
+.workspace .wordmark span { color: #207b78; }
+.workspace .workspace-label { border-left: 1px solid #dce7eb; padding-left: 24px; color: #627887; }
+.workspace .workspace-main {
+  width: min(100%, 1280px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 440px);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: start;
+  column-gap: clamp(48px, 8vw, 120px);
+  padding: 80px clamp(24px, 5vw, 64px) 64px;
+}
+.workspace .workspace-intro { grid-row: 1 / span 2; align-self: center; max-width: 600px; }
+.workspace .workspace-intro .eyebrow { color: #207b78; font-size: 12px; font-weight: 700; letter-spacing: .12em; margin-bottom: 22px; }
+.workspace .workspace-intro h1 { max-width: 550px; color: #182f42; font-size: clamp(34px, 4vw, 54px); line-height: 1.3; letter-spacing: -.045em; }
+.workspace .intro-description { max-width: 430px; margin-top: 24px; color: #607887; line-height: 1.85; }
+.workspace .collaboration-flow { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 540px; padding: 0; margin: 64px 0 0; list-style: none; }
+.workspace .collaboration-flow li { position: relative; min-width: 0; display: grid; gap: 8px; padding: 24px 12px 0 0; border-top: 1px solid #bed6da; }
+.workspace .collaboration-flow li::before { content: ''; position: absolute; top: -5px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: #207b78; box-shadow: 0 0 0 5px #e4f1f2; }
+.workspace .collaboration-flow span { font-size: 14px; font-weight: 700; }
+.workspace .collaboration-flow small { color: #718995; font-size: 12px; line-height: 1.5; }
+.workspace .account-panel { width: 100%; max-width: none; margin: 0; padding: 40px; border: 1px solid #dce7eb; border-radius: 14px; background: #fff; box-shadow: 0 18px 50px rgba(33, 75, 93, .08); }
+.workspace .account-panel h2 { font-size: 24px; letter-spacing: -.025em; }
+.workspace .panel-description { margin: 12px 0 28px; color: #718692; }
+.workspace .account-form { gap: 20px; }
+.workspace .form-field label { color: #385261; font-size: 13px; font-weight: 600; }
+.workspace .form-field .el-input__wrapper { min-height: 46px; border-radius: 7px; box-shadow: 0 0 0 1px #ccdce2 inset; }
+.workspace .form-field .el-input__wrapper.is-focus { box-shadow: 0 0 0 2px #207b78 inset; }
+.workspace .form-field .el-input__inner { padding: 0; border: 0; background: transparent; }
+.workspace .submit-button { min-height: 46px; margin-top: 4px; border-radius: 7px; font-weight: 600; }
+.workspace .mode-switch { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e7eef0; color: #718692; }
+.workspace .connection-panel { grid-column: 2; margin: 20px 2px 0; }
+.workspace .connection-help { color: #a74242; }
+.workspace .workspace-footer { padding: 24px clamp(24px, 4vw, 56px); color: #82959f; }
+@media (max-width: 760px) {
+  .workspace .workspace-header { min-height: 68px; gap: 14px; padding: 16px 24px; }
+  .workspace .workspace-label { padding-left: 14px; }
+  .workspace .workspace-main { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 48px 24px 40px; }
+  .workspace .workspace-intro { align-self: stretch; }
+  .workspace .workspace-intro h1 { font-size: clamp(30px, 8vw, 42px); }
+  .workspace .intro-description { margin-top: 16px; }
+  .workspace .collaboration-flow { margin: 38px 0 40px; }
+  .workspace .account-panel { padding: 28px 24px; }
+  .workspace .connection-panel { margin-top: 20px; }
+}
+@media (max-width: 380px) {
+  .workspace .workspace-label { font-size: 12px; }
+  .workspace .collaboration-flow small { font-size: 11px; }
+}
+
+.workspace .workspace-intro h1 { text-wrap: balance; }

@@ -333,8 +333,8 @@ def convert_finding_to_request(db, project_id, review_id, finding_id, user_id, b
 def claim_next(
     db,
     *,
-    timeout_seconds=300,
-    lease_grace_seconds=5,
+    timeout_seconds=1200,
+    lease_grace_seconds=30,
     max_attempts=3,
     retry_delay_seconds=5,
     now=None,

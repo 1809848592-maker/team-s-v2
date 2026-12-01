@@ -1024,7 +1024,7 @@ def main(argv=None):
             "POST",
             prefix + "/plan/versions",
             201,
-            json={"change_note": "验收方案", "content": plan},
+            json={"base_version": None, "change_note": "验收方案", "content": plan},
         )
         specifications = [
             {
@@ -1045,7 +1045,7 @@ def main(argv=None):
             "POST",
             prefix + "/spec/versions",
             201,
-            json={"change_note": "验收规范", "items": specifications},
+            json={"base_version": None, "change_note": "验收规范", "items": specifications},
         )
         step(
             "isolated_http_project_plan_spec_and_current_consent",

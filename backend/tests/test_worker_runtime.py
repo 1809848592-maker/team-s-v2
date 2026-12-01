@@ -16,6 +16,9 @@ from uuid import UUID
 import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
+from test_auth import CSRF_HEADERS
+from test_deliveries import upload_delivery
+from test_model_disclosure import consent, unconsented_team
 from test_review_jobs import (
     assert_no_review_pass,
     job_for,
@@ -456,3 +459,46 @@ def test_child_failure_and_invalid_ipc_payload_are_fixed_errors_without_private_
     assert PRIVATE_EXCEPTION not in json.dumps(
         review_snapshot(auth_environment, team, delivery), default=str
     )
+
+
+def missing_consent_handler(review):
+    from app.services.model_disclosure import ModelConsentRequiredError
+
+    raise ModelConsentRequiredError
+
+
+def test_missing_consent_is_recorded_without_automatic_retries(auth_environment):
+    team = unconsented_team(auth_environment)
+    response = upload_delivery(team.member, team)
+    assert response.status_code == 201, response.text
+    delivery = response.json()
+    assert run_once(auth_environment.sessions, handler=missing_consent_handler, timeout_seconds=5)
+    with auth_environment.sessions() as db:
+        job = job_for(db, delivery)
+        assert (job.status, job.attempt, job.last_error) == ("failed", 1, "consent_required")
+        assert db.get(DeliveryWorkflow, job.delivery_id).state == "ai_review_partial_failure"
+        assert job.claim_token is None and job.lease_until is None
+        assert_no_review_pass(db, delivery)
+    assert not run_once(auth_environment.sessions, handler=missing_consent_handler, timeout_seconds=5)
+    path = f"/api/projects/{team.project['id']}/deliveries/{delivery['id']}/review"
+    review = team.member.get(path).json()
+    deliveries = team.member.get(f"/api/projects/{team.project['id']}/deliveries").json()
+    progress = deliveries[0]["review_progress"]
+    assert progress["last_error"] == "consent_required"
+    assert "数据外发" in progress["message"]
+    assert "重试次数已用完" not in progress["message"]
+    assert consent(team, client=team.member).status_code == 403
+    assert consent(team).status_code == 200
+    # Consent changes no job state and cannot silently restart a review.
+    assert not run_once(auth_environment.sessions, handler=fixed_pid_handler, timeout_seconds=5)
+    payload = {"expected_revision": review["workflow_revision"]}
+    denied = team.other_member.post(f"{path}/retry", json=payload, headers=CSRF_HEADERS)
+    assert denied.status_code == 403
+    retry = team.member.post(f"{path}/retry", json=payload, headers=CSRF_HEADERS)
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["status"] == "retry_wait"
+    assert run_once(auth_environment.sessions, handler=fixed_pid_handler, timeout_seconds=5)
+    with auth_environment.sessions() as db:
+        job = job_for(db, delivery)
+        assert (job.status, job.attempt) == ("succeeded", 2)
+        assert_no_review_pass(db, delivery)

@@ -29,7 +29,7 @@ class ReviewJob(Base):
         ),
         CheckConstraint(
             "last_error IS NULL OR last_error IN ('pipeline_not_ready', 'execution_error', "
-            "'timeout', 'lease_expired', 'stale_workflow', 'quota_exceeded')",
+            "'timeout', 'lease_expired', 'stale_workflow', 'quota_exceeded', 'consent_required')",
             name="ck_review_jobs_error",
         ),
         Index("ix_review_jobs_due", "status", "available_at"),
@@ -62,10 +62,11 @@ class ReviewJob(Base):
         if self.status == "failed":
             return {
                 "pipeline_not_ready": "审核处理尚未就绪，本次审核未完成，尚无审核结论。",
-                "timeout": "审核处理超时，重试次数已用完，本次审核未完成。",
-                "lease_expired": "审核处理曾中断，重试次数已用完，本次审核未完成。",
+                "consent_required": "本次审核时项目尚未确认数据外发，审核未启动。请负责人查看外发告知，确认后由提交人或模块负责人手动重试，并检查审核配置。",
+                "timeout": "审核处理超时，本次审核未完成。",
+                "lease_expired": "审核处理曾中断，本次审核未完成。",
                 "stale_workflow": "交付审核状态已变化，此后台任务已停止。",
-            }.get(self.last_error, "审核处理失败，重试次数已用完，本次审核未完成。")
+            }.get(self.last_error, "审核处理失败，本次审核未完成。")
         return {
             "queued": "审核任务已排队，尚无审核结论。",
             "running": "正在处理审核任务，尚无审核结论。",

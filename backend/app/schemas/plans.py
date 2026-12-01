@@ -89,6 +89,7 @@ class PlanContent(PlanSchema):
 
 
 class PlanPublish(PlanSchema):
+    base_version: int | None = Field(ge=1, strict=True)
     change_note: RequiredText = Field(max_length=2000)
     content: PlanContent
 

@@ -298,8 +298,10 @@ def create_dataset(sessions, storage, *, now=None, storage_identity=None):
             invitation = projects.create_invitation(db, project.id, people["leader"], "member")
             projects.accept_invitation(db, invitation, people[role])
     with sessions() as db:
-        plans.publish_plan(db, project.id, people["leader"], _plan(people, modules, now))
-        specs.publish_spec(db, project.id, people["leader"], _spec())
+        plans.publish_plan(
+            db, project.id, people["leader"], {**_plan(people, modules, now), "base_version": None}
+        )
+        specs.publish_spec(db, project.id, people["leader"], {**_spec(), "base_version": None})
     handoff = f"结论：交接需明确术语；来源：虚构演示资料；下游：核对口径后整合。{NOTICE}"
 
     def submit(role, module, content):

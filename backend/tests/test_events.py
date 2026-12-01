@@ -194,7 +194,8 @@ def test_complete_json_and_csv_exports_match_beyond_activity_limit(auth_environm
     csv_response = leader.get(f"{path}/export", params={"format": "csv"})
     assert json_response.status_code == csv_response.status_code == 200
     assert "application/json" in json_response.headers["content-type"]
-    assert "text/csv" in csv_response.headers["content-type"]
+    assert csv_response.headers["content-type"] == "text/csv; charset=utf-8"
+    assert csv_response.content.startswith(b"\xef\xbb\xbf")
     events = json_response.json()
     csv_rows = list(csv.DictReader(StringIO(csv_response.content.decode("utf-8-sig"))))
     assert len(events) == len(csv_rows) == 106

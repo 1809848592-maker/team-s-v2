@@ -81,7 +81,7 @@ def _metadata(raw):
         year = int(raw_year)
     else:
         # GB/T以文献类型标记明确分隔题名，避免在作者缩写处猜测句点。
-        gb = re.match(r"(.{1,400}?)\.\s*(.{1,1000}?)\s*\[[A-Z](?:/[A-Z]+)?\](.*)", text, re.S)
+        gb = re.match(r"(.{1,400}?)\.\s*(.{1,1000}?)\s*\[[A-Z]{1,2}(?:/[A-Z]+)?\](.*)", text, re.S)
         if gb:
             author_text, title, rest = gb.groups()
             authors = tuple(

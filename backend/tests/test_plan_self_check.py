@@ -161,7 +161,7 @@ def test_self_check_current_unpublished_draft_returns_located_advice_without_pub
     # Publication is a separate human action, regardless of self-check opinions.
     published = team.leader.post(
         f"/api/projects/{team.project['id']}/plan/versions",
-        json={"change_note": "负责人确认后发布", "content": value["content"]},
+        json={"base_version": None, "change_note": "负责人确认后发布", "content": value["content"]},
         headers=CSRF_HEADERS,
     )
     assert published.status_code == 201, published.text
@@ -246,6 +246,7 @@ def test_twice_invalid_output_is_unfinished_and_publishing_still_works_without_c
         team.leader.post(
             f"/api/projects/{team.project['id']}/plan/versions",
             json={
+                "base_version": None,
                 "change_note": "不以自检结果阻止发布",
                 "content": value["content"],
             },
@@ -292,6 +293,7 @@ def test_dependencies_can_be_self_checked_before_publication_validation(
     published = team.leader.post(
         f"/api/projects/{team.project['id']}/plan/versions",
         json={
+            "base_version": None,
             "change_note": "发布仍执行原有校验",
             "content": value["content"],
         },

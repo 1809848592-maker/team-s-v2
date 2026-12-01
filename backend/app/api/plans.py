@@ -71,6 +71,8 @@ def publish_plan(
 ) -> PlanVersion:
     try:
         item = plans.publish_plan(db, project_id, user.id, body)
+    except plans.PlanVersionConflictError:
+        raise HTTPException(409, "方案已被他人更新，请基于最新版重新合并。") from None
     except modules.ModuleValidationError as error:
         raise HTTPException(422, str(error)) from None
     except projects.ProjectError as error:

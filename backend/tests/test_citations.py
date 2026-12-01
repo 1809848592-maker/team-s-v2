@@ -286,6 +286,15 @@ def test_normalized_excerpt_matches_while_original_evidence_is_preserved():
         ("Smith (2020). Research methods. Journal.", "Research methods", "Smith", 2020),
         ("[2] 王明. 团队协作研究[J]. 科研实践, 2021.", "团队协作研究", "王明", 2021),
         ("[3] Smith J. Causal estimation[J]. Journal, 2022.", "Causal estimation", "Smith J", 2022),
+        ("[4] 王明. 网络协作[EB/OL]. 网站, 2021.", "网络协作", "王明", 2021),
+        ("[5] 王明. 数据资料[DB/OL]. 数据库, 2022.", "数据资料", "王明", 2022),
+        (
+            "[6] Smith J. Conference paper[CP]. Proceedings, 2020.",
+            "Conference paper",
+            "Smith J",
+            2020,
+        ),
+        ("[7] Smith J. Online article[J/OL]. Journal, 2023.", "Online article", "Smith J", 2023),
     ],
 )
 def test_metadata_comes_from_explicit_apa_or_gbt_excerpt(raw, title, author, year):

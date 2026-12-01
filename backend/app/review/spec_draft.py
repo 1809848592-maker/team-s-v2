@@ -98,7 +98,7 @@ def _validated_items(result) -> list[dict]:
                 raise ValueError
         # 复用发布结构及去空格后的编号唯一性，避免起草和发布维护两份规则。
         publication = SpecPublish.model_validate(
-            {"change_note": "平台辅助起草规范", "items": result["items"]}
+            {"base_version": None, "change_note": "平台辅助起草规范", "items": result["items"]}
         )
         items = [item.model_dump(mode="json") for item in publication.items]
         encoded = json.dumps(items, ensure_ascii=False, allow_nan=False).encode("utf-8")

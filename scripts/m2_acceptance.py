@@ -296,7 +296,11 @@ class M2Acceptance(Acceptance):
         assert denied_confirm.status == 403
         denied_spec = person.post(
             self.path + "/spec/versions",
-            data={"items": self.spec["items"], "change_note": "智能体不能修改规范"},
+            data={
+                "base_version": self.spec["version"],
+                "items": self.spec["items"],
+                "change_note": "智能体不能修改规范",
+            },
             headers=auth,
         )
         assert denied_spec.status == 403

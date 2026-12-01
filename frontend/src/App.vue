@@ -5,6 +5,7 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { AuthError, getAccount, signIn, signOut } from './api/auth'
 import type { Account } from './api/auth'
 import ProjectWorkspace from './components/ProjectWorkspace.vue'
+import './auth.css'
 
 type Connection = 'checking' | 'connected' | 'unavailable'
 
@@ -169,9 +170,14 @@ onBeforeUnmount(() => {
 
     <main class="workspace-main">
       <div class="workspace-intro">
-        <p class="eyebrow">人 + 智能体 · 共同协作</p>
-        <h1>让每一次交接都有据可循。</h1>
-        <p class="intro-description">围绕研究任务，组织分工、交付与审核。</p>
+        <p class="eyebrow">科研协作</p>
+        <h1>科研项目协作平台</h1>
+        <p class="intro-description">分配任务、提交成果，查看审核意见。</p>
+        <ol class="collaboration-flow" aria-label="协作流程">
+          <li><span>分工</span><small>明确研究任务</small></li>
+          <li><span>交付</span><small>保留版本记录</small></li>
+          <li><span>审核</span><small>处理审核意见</small></li>
+        </ol>
       </div>
 
       <section class="account-panel" aria-labelledby="account-heading" :aria-busy="sessionState === 'loading' || busy">
@@ -246,7 +252,7 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
-    <footer class="workspace-footer">Team.s · 人负责验证，协作留下记录。</footer>
+    <footer class="workspace-footer">Team.s · 科研协作工作台</footer>
   </div>
   </ElConfigProvider>
 </template>

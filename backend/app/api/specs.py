@@ -71,6 +71,8 @@ def publish_spec(
 ) -> SpecVersion:
     try:
         item = specs.publish_spec(db, project_id, user.id, body)
+    except specs.SpecVersionConflictError:
+        raise HTTPException(409, "规范已被他人更新，请基于最新版重新合并。") from None
     except specs.SpecValidationError as error:
         raise HTTPException(422, str(error)) from None
     except projects.ProjectError as error:

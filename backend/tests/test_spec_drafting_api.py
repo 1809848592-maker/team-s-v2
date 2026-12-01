@@ -66,7 +66,7 @@ def test_http_generation_returns_editable_items_and_only_human_publish_creates_v
     changed[0]["requirement"] = "负责人核对后修改的规范要求。"
     published = team.leader.post(
         f"/api/projects/{team.project['id']}/spec/versions",
-        json={"change_note": "人工确认并修改辅助草稿", "items": changed},
+        json={"base_version": None, "change_note": "人工确认并修改辅助草稿", "items": changed},
         headers=CSRF_HEADERS,
     )
     assert published.status_code == 201

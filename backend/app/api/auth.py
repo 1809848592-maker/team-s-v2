@@ -98,7 +98,14 @@ def login(body: Credentials, request: Request, response: Response, db: Database)
             body.password,
             request.app.state.settings,
             request.cookies.get(auth.COOKIE_NAME),
+            client_ip=request.client.host if request.client else "unknown",
         )
+    except auth.LoginRateLimitedError as error:
+        raise HTTPException(
+            429,
+            "登录尝试过于频繁，请稍后重试",
+            headers={"Retry-After": str(error.retry_after)},
+        ) from None
     except auth.InvalidCredentialsError:
         raise HTTPException(401, "账号或密码不正确") from None
     set_session_cookie(response, raw, request)

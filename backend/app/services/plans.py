@@ -11,6 +11,10 @@ from app.services import modules, notifications
 from app.services.projects import ProjectNotFoundError, require_member
 
 
+class PlanVersionConflictError(Exception):
+    pass
+
+
 class PlanNotFoundError(Exception):
     pass
 
@@ -63,6 +67,9 @@ def publish_plan(
     if project is None:
         raise ProjectNotFoundError
     previous = get_latest_plan(db, project_id)
+    if publication.base_version != (previous.version if previous is not None else None):
+        raise PlanVersionConflictError
+
     modules.validate_modules(db, project_id, publication.content.modules)
     affected = modules.affected_modules(previous, publication.content)
     item = PlanVersion(

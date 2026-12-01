@@ -20,6 +20,7 @@ from app.review.project_linkage import run_project_linkage_review
 from app.review.runner import DeliveryReviewInput, PipelineNotReadyError, run_delivery_review
 from app.services import project_linkage
 from app.services.llm_usage import QuotaExceededError
+from app.services.model_disclosure import ModelConsentRequiredError
 from app.services.review_jobs import claim_next, complete_job, fail_job
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,8 @@ def _execute_child(sender: Connection, handler: ReviewHandler, review: DeliveryR
             message = _error_message("execution_error")
     except PipelineNotReadyError:
         message = _error_message("pipeline_not_ready")
+    except ModelConsentRequiredError:
+        message = _error_message("consent_required")
     except QuotaExceededError as error:
         if not isinstance(error.retry_at, datetime) or error.retry_at.tzinfo is None:
             message = _error_message("execution_error")
@@ -94,6 +97,7 @@ def _receive_result(
                         "pipeline_not_ready",
                         "execution_error",
                         "quota_exceeded",
+                        "consent_required",
                     }:
                         code = message["error_code"]
                         retry_at = None
@@ -177,8 +181,8 @@ def run_once(
     sessions: Callable[[], Session],
     *,
     handler: ReviewHandler = run_delivery_review,
-    timeout_seconds: float = 300,
-    lease_grace_seconds: float = 5,
+    timeout_seconds: float = 1200,
+    lease_grace_seconds: float = 30,
     max_attempts: int = 3,
     retry_delay_seconds: float = 5,
     stopped: Event | None = None,
@@ -284,8 +288,8 @@ def run_project_once(
     sessions,
     *,
     handler=run_project_linkage_review,
-    timeout_seconds=300,
-    lease_grace_seconds=5,
+    timeout_seconds=1200,
+    lease_grace_seconds=30,
     max_attempts=3,
     retry_delay_seconds=5,
     stopped=None,
@@ -314,11 +318,16 @@ def run_project_once(
                 db, claim, outcome.result, retry_delay_seconds=retry_delay_seconds
             )
         else:
+            # Project linkage has a separate error contract; retain its existing
+            # generic handling until it gains a dedicated consent failure state.
+            code = outcome.error_code or "execution_error"
+            if code == "consent_required":
+                code = "execution_error"
             project_linkage.fail_job(
                 db,
                 claim,
-                outcome.error_code or "execution_error",
-                retryable=outcome.error_code != "pipeline_not_ready",
+                code,
+                retryable=outcome.error_code not in {"pipeline_not_ready", "consent_required"},
                 retry_delay_seconds=retry_delay_seconds,
                 retry_at=outcome.retry_at,
             )

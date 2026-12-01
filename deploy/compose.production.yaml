@@ -24,8 +24,8 @@ x-backend: &backend
     MCP_ALLOWED_HOSTS: ${PUBLIC_DOMAIN:?Set the public DNS hostname}
     MCP_ALLOWED_ORIGINS: https://${PUBLIC_DOMAIN:?Set the public DNS hostname}
     WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-2}
-    REVIEW_JOB_TIMEOUT_SECONDS: ${REVIEW_JOB_TIMEOUT_SECONDS:-300}
-    REVIEW_JOB_LEASE_GRACE_SECONDS: ${REVIEW_JOB_LEASE_GRACE_SECONDS:-5}
+    REVIEW_JOB_TIMEOUT_SECONDS: ${REVIEW_JOB_TIMEOUT_SECONDS:-1200}
+    REVIEW_JOB_LEASE_GRACE_SECONDS: ${REVIEW_JOB_LEASE_GRACE_SECONDS:-30}
     REVIEW_JOB_MAX_ATTEMPTS: ${REVIEW_JOB_MAX_ATTEMPTS:-3}
     REVIEW_JOB_RETRY_DELAY_SECONDS: ${REVIEW_JOB_RETRY_DELAY_SECONDS:-5}
     REVIEW_RETURN_LIMIT: ${REVIEW_RETURN_LIMIT:-3}
@@ -80,7 +80,7 @@ services:
     depends_on:
       web:
         condition: service_healthy
-    # Let an in-flight review finish, otherwise its database lease recovers after restart.
+    # The worker cancels the active child on SIGTERM; allow time for process cleanup.
     stop_grace_period: 330s
 
   caddy:

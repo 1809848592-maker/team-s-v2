@@ -391,7 +391,8 @@ def test_project_lock_waiter_rechecks_latest_target_after_publication(auth_envir
                     locking,
                     project_id,
                     leader_id,
-                    module_publication(team.modules, "持锁期间再发布一版"),
+                    module_publication(team.modules, "持锁期间再发布一版")
+                    | {"base_version": plans.get_latest_plan(locking, project_id).version},
                 )
                 assert str(newer.id) != target["expected_plan_version_id"]
             finally:

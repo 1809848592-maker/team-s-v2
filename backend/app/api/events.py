@@ -85,7 +85,7 @@ def export_events(
     items = events.list_events(db, project_id, limit=None)
     if format == "csv":
         content = events.events_csv(items)
-        media_type = "text/csv"
+        media_type = "text/csv; charset=utf-8"
     else:
         content = json.dumps([events.event_dict(item) for item in items], ensure_ascii=False)
         media_type = "application/json"

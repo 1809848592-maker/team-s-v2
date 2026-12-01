@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useId } from 'vue'
-import { api, dateText, errorText, localDate, projectPath, utcDate } from '../api/client'
+import { ApiError, api, dateText, errorText, localDate, projectPath, utcDate } from '../api/client'
 import type { Member, Module, PlanContent, PlanVersion } from '../api/types'
 import DependencyGraph from './DependencyGraph.vue'
 import PlanSelfCheck from './PlanSelfCheck.vue'
@@ -12,6 +12,9 @@ const versions = ref<PlanVersion[]>([])
 const selectedId = ref('')
 const selected = computed(() => versions.value.find(version => version.id === selectedId.value))
 const draft = ref<PlanContent | null>(null)
+const baseVersion = ref<number | null>(null)
+const conflict = ref(false)
+const conflictRefreshed = ref(false)
 const editing = ref(false)
 const changeNote = ref('')
 const loading = ref(true)
@@ -54,6 +57,8 @@ function editLatest(): void {
   if (!props.leader || !loaded.value) return
   if (!draft.value) {
     const latest = versions.value[0]
+    baseVersion.value = latest?.version ?? null
+    conflict.value = false
     const content = latest ? copyContent(latest.content) : {
       research_question: '', final_deliverable: '', deadline: null, argument: '', terms: [], data_definitions: [], modules: [],
     }
@@ -75,6 +80,17 @@ function addModule(): void {
     id: crypto.randomUUID(), name: '', assignee_ids: [], deadline: null, goal: '', core_argument: '',
     scope_in: '', scope_out: '', upstream: [], downstream_handoff: '', delivery_format: 'docx',
   })
+}
+
+function addStarterModules(): void {
+  if (!draft.value || publishing.value || !props.leader || draft.value.modules.length) return
+  for (const name of ['资料整理', '撰写与统稿']) {
+    draft.value.modules.push({
+      id: crypto.randomUUID(), name, assignee_ids: [], deadline: null, goal: '', core_argument: '',
+      scope_in: '', scope_out: '', upstream: [], downstream_handoff: '', delivery_format: 'docx',
+    })
+  }
+  notice.value = '已添加两项分工。请根据实际任务修改名称、填写目标并选择负责人。'
 }
 
 function removeModule(id: string): void {
@@ -122,18 +138,36 @@ async function publish(): Promise<void> {
     validateDependencies(content.modules)
     content.deadline = utcDate(content.deadline ?? '')
     content.modules.forEach(module => { module.deadline = utcDate(module.deadline ?? ''); delete module.plan_version_id })
-    const version = await api<PlanVersion>(`${projectPath(props.projectId)}/plan/versions`, { change_note: changeNote.value, content })
+    const version = await api<PlanVersion>(`${projectPath(props.projectId)}/plan/versions`, { base_version: baseVersion.value, change_note: changeNote.value, content })
     versions.value = [version, ...versions.value]
     selectedId.value = version.id
     editing.value = false
     draft.value = null
+    conflict.value = false
     changeNote.value = ''
     notice.value = `方案第 ${version.version} 版已发布。`
     emit('changed')
-  } catch (cause) { error.value = errorText(cause) }
+  } catch (cause) {
+    error.value = errorText(cause)
+    if (cause instanceof ApiError && cause.status === 409) { conflict.value = true; conflictRefreshed.value = false }
+  }
   finally { publishing.value = false }
 }
 
+async function refreshConflictVersion() {
+  await loadVersions()
+  if (loaded.value && !error.value) {
+    selectedId.value = versions.value[0]?.id ?? ''
+    conflictRefreshed.value = true
+  }
+}
+function confirmMerge() {
+  baseVersion.value = versions.value[0]?.version ?? null
+  conflict.value = false
+  conflictRefreshed.value = false
+  error.value = ''
+  notice.value = `已将草稿基准更新为第 ${baseVersion.value} 版，请确认内容后发布。`
+}
 onMounted(loadVersions)
 </script>
 
@@ -147,6 +181,10 @@ onMounted(loadVersions)
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+    <div v-if="conflict" class="notice" role="status">
+      <p>草稿已保留。请刷新并查看最新版，手动合并后再确认更新草稿基准。</p>
+      <div class="toolbar"><button class="btn" type="button" :disabled="loading" @click="refreshConflictVersion">刷新最新版</button><button v-if="conflictRefreshed" class="btn" type="button" @click="confirmMerge">已合并，使用最新版作为基准</button></div>
+    </div>
     <p v-if="loading" class="muted" role="status">正在读取方案版本…</p>
     <div v-if="error && !loaded" class="toolbar"><button type="button" class="btn quiet" @click="loadVersions">重新加载</button></div>
 
@@ -207,7 +245,11 @@ onMounted(loadVersions)
       <fieldset :disabled="publishing">
         <legend>分工模块</legend>
         <p class="muted">每个模块由一名或多名项目成员共同负责；统稿和 PPT 整合也可以单列为模块。</p>
-        <p v-if="!draft.modules.length" class="empty">尚未添加分工模块。</p>
+        <div v-if="!draft.modules.length" class="record starter-modules">
+          <strong>从两项常用分工开始</strong>
+          <p class="muted">添加“资料整理”和“撰写与统稿”，之后可以修改或删除。目标和负责人由你填写。</p>
+          <button type="button" class="btn" @click="addStarterModules">添加常用分工</button>
+        </div>
         <fieldset v-for="(module, index) in draft.modules" :key="module.id" class="entry-fieldset module-editor">
           <legend>模块 {{ index + 1 }}{{ module.name ? ` · ${module.name}` : '' }}</legend>
           <div class="form-grid">

@@ -118,3 +118,24 @@ def test_main_alternates_delivery_and_project_queues_without_starvation(monkeypa
     )
     worker.main()
     assert turns == ["delivery", "project", "delivery", "project"] and disposed == [True]
+
+
+def project_missing_consent_handler(review):
+    from app.services.model_disclosure import ModelConsentRequiredError
+
+    raise ModelConsentRequiredError
+
+
+def test_project_consent_error_uses_project_queue_contract(auth_environment):
+    team = ready_team(auth_environment)
+    identity = start(auth_environment, team)["id"]
+    assert worker.run_project_once(
+        auth_environment.sessions,
+        handler=project_missing_consent_handler,
+        timeout_seconds=5,
+    )
+    with auth_environment.sessions() as session:
+        item = session.get(ProjectLinkageReview, UUID(identity))
+        assert (item.status, item.error_code) == ("partial_failed", "execution_error")
+        assert item.attempt == 1
+        assert item.claim_token is None and item.lease_until is None

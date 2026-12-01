@@ -162,3 +162,95 @@ th { font-weight:500; color:var(--muted); background:#f7f9fb; white-space:nowrap
 
 /* 卡点同时用文字说明，不依赖颜色传达状态。 */
 .module-card.bottleneck{border-color:#dba7a1;border-top-color:var(--el-color-danger);background:#fff9f8}.module-bottlenecks{list-style:none;padding:0;margin:12px 0;color:#9b3030;font-size:13px;font-weight:600;line-height:1.8}.bottleneck-panel{margin-bottom:24px}.bottleneck-count,.bottleneck-list strong{color:#9b3030}.bottleneck-list li{border-left:3px solid var(--el-color-danger);padding-left:14px}.bottleneck-list p{margin:6px 0;overflow-wrap:anywhere}
+
+/* Research workspace: a calm surface for navigation, records and decisions. */
+.project-workspace {
+  --ink: #182f42;
+  --blue: #315f87;
+  --muted: #627887;
+  --teal: #207b78;
+  --line: #dbe5e9;
+  --canvas: #f0f5f7;
+  --paper: #fff;
+  color: var(--ink);
+  background: var(--canvas);
+  min-height: 100vh;
+}
+.project-workspace .app-header {
+  height: 76px;
+  padding: 0 36px;
+  gap: 20px;
+  background: #fff;
+  border-color: #e0e9ec;
+}
+.project-workspace .wordmark { color: #182f42; letter-spacing: -1.4px; }
+.project-workspace .wordmark span { color: #207b78; }
+.project-workspace .app-caption { border-left: 1px solid #dce6e9; padding-left: 20px; letter-spacing: .03em; }
+.project-workspace .account-actions { color: #526b7b; gap: 12px; }
+.project-workspace .account-actions > span:first-child { overflow-wrap: anywhere; }
+.project-workspace .app-layout { grid-template-columns: 264px minmax(0, 1fr); min-height: calc(100vh - 76px); }
+.project-workspace .project-sidebar { background: #f9fbfc; padding: 30px 20px; border-color: #dce7eb; }
+.project-workspace .project-sidebar > .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #647e8c; margin: 0 4px 12px; }
+.project-workspace .project-sidebar select { min-height: 44px; border-color: #d5e1e6; border-radius: 8px; background: #fff; font-weight: 600; }
+.project-workspace .project-sidebar nav { margin: 24px 0 20px; gap: 4px; }
+.project-workspace .nav-button { width: 100%; min-height: 42px; padding: 10px 13px; color: #526b7b; border-radius: 8px; font-weight: 500; transition: background .18s ease, color .18s ease; }
+.project-workspace .nav-button:hover { background: #edf4f6; color: #244f69; }
+.project-workspace .nav-button[aria-current=page] { background: #e4f0f1; color: #176967; box-shadow: inset 3px 0 #207b78; font-weight: 700; }
+.project-workspace .nav-count { background: #fff; border: 0; color: #176967; padding: 2px 7px; }
+.project-workspace .admin-entry { margin: 16px 0 20px; }
+.project-workspace .create-project { margin-top: 22px; border-top: 1px solid #dce7eb; padding-top: 20px; }
+.project-workspace .create-project summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 43px; padding: 10px 13px; color: #245e73; background: #eaf3f6; border: 1px solid #d4e6ec; border-radius: 8px; font-size: 13px; font-weight: 700; }
+.project-workspace .create-project summary::-webkit-details-marker { display: none; }
+.project-workspace .create-project summary span { font-size: 19px; line-height: 1; font-weight: 400; }
+.project-workspace .create-project[open] summary span { transform: rotate(45deg); }
+.project-workspace .create-project summary:focus-visible { outline: 3px solid #207b78; outline-offset: 3px; }
+.project-workspace .new-project-form { padding-top: 18px; border: 0; }
+.project-workspace .sidebar-note { margin: 36px 4px 0; color: #81949e; }
+.project-workspace .project-main { max-width: 1640px; padding: 42px clamp(24px, 4vw, 64px) 80px; }
+.project-workspace .project-heading { padding-bottom: 24px; border-bottom: 1px solid #dbe7eb; }
+.project-workspace .project-heading h1 { font-size: clamp(26px, 2.5vw, 34px); letter-spacing: -.035em; }
+.project-workspace .eyebrow { color: #207b78; font-weight: 700; letter-spacing: .08em; }
+.project-workspace .panel, .project-workspace .module-card { border-color: #dce7eb; border-radius: 12px; box-shadow: 0 4px 20px rgba(27, 60, 76, .035); }
+.project-workspace .panel { padding: 28px 30px; }
+.project-workspace .panel h2 { letter-spacing: -.02em; }
+.project-workspace .board-intro { position: relative; overflow: hidden; padding: 28px 32px; margin-bottom: 24px; border: 1px solid #d5e8eb; border-radius: 12px; background: #e7f2f4; }
+.project-workspace .board-intro::after { content: ''; position: absolute; width: 180px; height: 180px; right: 125px; top: -105px; border: 1px solid rgba(32,123,120,.17); border-radius: 50%; box-shadow: 0 0 0 25px rgba(32,123,120,.035), 0 0 0 50px rgba(32,123,120,.025); pointer-events: none; }
+.project-workspace .board-intro > * { position: relative; z-index: 1; }
+.project-workspace .board-intro h2 { font-weight: 600; }
+.project-workspace .board-count { padding-left: 26px; border-left: 1px solid #c8e0e2; }
+.project-workspace .module-card { border-top: 3px solid #6b9ead; }
+.project-workspace .module-card.bottleneck { border-color: #dba7a1; border-top-color: #b34242; }
+.project-workspace .btn { border-color: #d0dfe5; border-radius: 7px; min-height: 38px; font-weight: 500; }
+.project-workspace .btn.primary { background: #315f87; border-color: #315f87; }
+.project-workspace .btn.primary:hover:not(:disabled) { background: #244d6f; border-color: #244d6f; }
+.project-workspace .btn.quiet { border-color: transparent; }
+.project-workspace .tag { border-radius: 6px; }
+.project-workspace .record { border-radius: 9px; }
+.project-workspace .welcome-panel { min-height: 300px; display: flex; flex-direction: column; justify-content: center; padding: clamp(32px, 6vw, 80px); margin-top: 0; background: linear-gradient(115deg, #fff 54%, #edf7f7 100%); }
+.project-workspace .welcome-panel h1 { max-width: 680px; font-size: clamp(28px, 3.5vw, 42px); }
+.project-workspace .welcome-panel p:last-child { max-width: 560px; color: #627887; }
+@media (max-width: 1100px) {
+  .project-workspace .app-layout { grid-template-columns: 220px minmax(0, 1fr); }
+  .project-workspace .project-main { padding: 30px 24px 64px; }
+}
+@media (max-width: 720px) {
+  .project-workspace .app-header { height: auto; min-height: 68px; padding: 14px 18px; }
+  .project-workspace .account-actions { min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .project-workspace .app-layout { display: block; }
+  .project-workspace .project-sidebar { padding: 18px; border-right: 0; border-bottom: 1px solid #dce7eb; }
+  .project-workspace .project-sidebar nav { display: flex; overflow-x: auto; margin: 16px 0; }
+  .project-workspace .nav-button { width: auto; white-space: nowrap; }
+  .project-workspace .admin-entry { margin: 12px 0; }
+  .project-workspace .create-project { margin-top: 14px; padding-top: 14px; }
+  .project-workspace .new-project-form { display: grid; grid-template-columns: 1fr; }
+  .project-workspace .project-main { padding: 24px 16px 56px; }
+  .project-workspace .panel { padding: 22px; }
+  .project-workspace .board-intro { padding: 24px; gap: 16px; }
+  .project-workspace .board-intro::after { display: none; }
+  .project-workspace .board-count { padding-left: 16px; }
+  .project-workspace .welcome-panel { min-height: 240px; padding: 32px 24px; }
+}
+.project-workspace .welcome-action { align-self: flex-start; margin-top: 14px; padding: 10px 20px; }
+
+.project-workspace .home-entry { margin: 0 0 28px; font-weight: 700; }
+@media (max-width: 720px) { .project-workspace .home-entry { width: 100%; margin-bottom: 18px; } }

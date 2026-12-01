@@ -78,7 +78,9 @@ def test_success_uses_one_call_and_exact_original_publication_schema_without_mut
     assert result == {"items": original["items"], "instruction_version": INSTRUCTION_VERSION}
     assert result["items"] is not original["items"]
     assert (
-        SpecPublish.model_validate({"change_note": "人工核对后发布", "items": result["items"]})
+        SpecPublish.model_validate(
+            {"base_version": None, "change_note": "人工核对后发布", "items": result["items"]}
+        )
         .items[0]
         .number
         == "W-01"

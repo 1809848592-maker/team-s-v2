@@ -24,6 +24,7 @@ WORKER_ACTOR = "platform-review-worker"
 ERROR_CODES = frozenset(
     {
         "pipeline_not_ready",
+        "consent_required",
         "execution_error",
         "timeout",
         "lease_expired",
@@ -206,8 +207,8 @@ def _matches(job, workflow, claim, current):
 def claim_next(
     db: Session,
     *,
-    timeout_seconds: float = 300,
-    lease_grace_seconds: float = 5,
+    timeout_seconds: float = 1200,
+    lease_grace_seconds: float = 30,
     max_attempts: int = 3,
     retry_delay_seconds: float = 5,
     now: datetime | None = None,
@@ -379,7 +380,7 @@ def fail_job(
             workflow,
             job,
             error_code,
-            retryable and error_code not in {"pipeline_not_ready", "stale_workflow"},
+            retryable and error_code not in {"pipeline_not_ready", "stale_workflow", "consent_required"},
             current,
             retry_delay_seconds,
         )

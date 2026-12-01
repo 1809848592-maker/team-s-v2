@@ -132,7 +132,9 @@ def test_self_cycles_long_cycles_and_unclosed_dependencies_do_not_publish(auth_e
 
     for candidate in invalid:
         response = team.leader.post(
-            f"{path}/versions", json=module_publication(candidate), headers=CSRF_HEADERS
+            f"{path}/versions",
+            json=module_publication(candidate) | {"base_version": first["version"]},
+            headers=CSRF_HEADERS,
         )
         assert response.status_code == 422
         assert team.leader.get(path).json() == first
@@ -173,7 +175,9 @@ def test_foreign_module_ids_and_nonmember_assignees_are_rejected(auth_environmen
     for candidate in (foreign_identity, foreign_owner, foreign_dependency):
         assert (
             team.leader.post(
-                f"{path}/versions", json=module_publication(candidate), headers=CSRF_HEADERS
+                f"{path}/versions",
+                json=module_publication(candidate) | {"base_version": first["version"]},
+                headers=CSRF_HEADERS,
             ).status_code
             == 422
         )

@@ -300,7 +300,8 @@ def test_project_lock_waiter_rechecks_membership_and_assignment_before_requeue(
                         locking,
                         project_id,
                         UUID(team.leader_id),
-                        module_publication(changed, "持锁期间移交共同负责人的模块"),
+                        module_publication(changed, "持锁期间移交共同负责人的模块")
+                        | {"base_version": plans.get_latest_plan(locking, project_id).version},
                     )
             finally:
                 locking.rollback()

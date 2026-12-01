@@ -173,4 +173,4 @@ def events_csv(items: list[Event]) -> str:
     for item in items:
         values = event_dict(item)
         writer.writerow(_csv_cell(values[key]) for key in EVENT_FIELDS)
-    return output.getvalue()
+    return "\ufeff" + output.getvalue()

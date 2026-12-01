@@ -11,7 +11,15 @@ const loading = ref(false), detailLoading = ref(false), busy = ref(false)
 const loadError = ref(''), detailError = ref(''), actionError = ref(''), notice = ref('')
 const title = ref(''), content = ref(''), targetKind = ref('person'), targetId = ref(''), expectedBy = ref('')
 const responseContent = ref(''), supplementContent = ref('')
-let loadSequence = 0, detailSequence = 0
+const pendingExternalRequest = ref('')
+function navigationState() {
+  return {
+    dirty: !!(title.value.trim() || content.value.trim() || targetId.value || expectedBy.value || responseContent.value.trim() || supplementContent.value.trim()),
+    busy: busy.value,
+  }
+}
+defineExpose({ navigationState })
+let loadSequence = 0, detailSequence = 0, pendingNavigationId = ''
 function name(id: string) { return props.members.find(member => member.user_id === id)?.username ?? id }
 function moduleName(id: string) { return modules.value.find(module => module.id === id)?.name ?? `历史模块 ${id}` }
 function targetLabel(item: CollaborationRequest) { return item.target_user_id ? name(item.target_user_id) : item.target_module_id ? moduleName(item.target_module_id) : '未指定' }
@@ -29,6 +37,27 @@ const canSupplement = computed(() => !!detail.value && detail.value.status !== '
 function selectVisible() {
   if (!visibleRequests.value.some(item => item.id === selectedId.value)) selectedId.value = visibleRequests.value.find(item => item.id === props.initialRequestId)?.id ?? visibleRequests.value[0]?.id ?? ''
 }
+function navigateToRequest(id: string) {
+  if (requests.value.some(item => item.id === id)) {
+    if (id !== selectedId.value && (responseContent.value.trim() || supplementContent.value.trim() || busy.value)) {
+      pendingExternalRequest.value = id
+      return
+    }
+    pendingExternalRequest.value = ''
+    mineOnly.value = false
+    selectedId.value = id
+    actionError.value = ''
+  } else {
+    actionError.value = '未找到这条协作需求，请刷新后重试。'
+  }
+}
+function switchExternalRequest() {
+  if (busy.value || loading.value || !pendingExternalRequest.value) return
+  const target = pendingExternalRequest.value
+  pendingExternalRequest.value = ''
+  responseContent.value = ''; supplementContent.value = ''
+  navigateToRequest(target)
+}
 async function load() {
   if (busy.value) return
   const sequence = ++loadSequence
@@ -39,7 +68,10 @@ async function load() {
     if (sequence !== loadSequence) return
     modules.value = nextModules; requests.value = nextRequests
     const previousId = selectedId.value
-    selectVisible()
+    if (pendingNavigationId) {
+      const target = pendingNavigationId; pendingNavigationId = ''
+      navigateToRequest(target)
+    } else selectVisible()
     if (previousId && previousId === selectedId.value) await loadDetail()
   } catch (error) { if (sequence === loadSequence) loadError.value = errorText(error) }
   finally { if (sequence === loadSequence) loading.value = false }
@@ -88,10 +120,17 @@ async function act(action: 'accept' | 'respond' | 'supplement' | 'resolve') {
 }
 watch(targetKind, () => { targetId.value = '' })
 watch(mineOnly, selectVisible)
+watch(() => props.initialRequestId, id => {
+  if (!id) return
+  if (loading.value) pendingNavigationId = id
+  else navigateToRequest(id)
+})
 watch(selectedId, () => {
   responseContent.value = ''; supplementContent.value = ''; actionError.value = ''; void loadDetail()
 })
 watch(() => props.projectId, () => {
+  pendingNavigationId = ''
+  pendingExternalRequest.value = ''
   requests.value = []; modules.value = []; selectedId.value = ''; detail.value = null
   title.value = ''; content.value = ''; targetId.value = ''; expectedBy.value = ''
   actionError.value = ''; notice.value = ''; void load()
@@ -104,6 +143,7 @@ watch(() => props.projectId, () => {
     <p v-if="loadError" class="error" role="alert">{{ loadError }} <button class="btn quiet" :disabled="loading || busy" @click="load()">重试读取</button></p>
     <p v-if="loading" class="muted" role="status">正在读取协作需求…</p>
     <p v-if="actionError" class="error" role="alert">{{ actionError }}</p><p v-if="notice" class="notice" role="status">{{ notice }}</p>
+    <div v-if="pendingExternalRequest" class="notice" role="status"><p>{{ responseContent.trim() || supplementContent.trim() ? '当前有尚未发送的内容，切换需求会清空这些内容。' : '请等当前操作完成后再切换需求。' }}</p><button type="button" class="btn" :disabled="busy || loading" @click="switchExternalRequest">{{ responseContent.trim() || supplementContent.trim() ? '放弃输入并切换' : '切换需求' }}</button><button type="button" class="btn quiet" @click="pendingExternalRequest = ''">留在当前需求</button></div>
     <details class="create-request"><summary>发起协作需求</summary><form class="stack request-create-form" @submit.prevent="create">
       <div class="field"><label for="request-new-title">需求标题</label><input id="request-new-title" v-model="title" required maxlength="200" :disabled="busy || loading"></div>
       <div class="field"><label for="request-new-content">需求内容</label><textarea id="request-new-content" v-model="content" required maxlength="10000" rows="4" :disabled="busy || loading" placeholder="说明需要对方提供什么，以及用途" /></div>

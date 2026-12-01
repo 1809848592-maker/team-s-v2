@@ -30,6 +30,9 @@ const uploadFile = ref<File | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 type DraftItem = SpecItem & { editorId: string }
 const draft = ref<DraftItem[]>([])
+const baseVersion = ref<number | null>(null)
+const conflict = ref(false)
+const conflictRefreshed = ref(false)
 let itemSequence = 0
 let loadSequence = 0
 let disclosureSequence = 0
@@ -73,6 +76,9 @@ async function load() {
   catalog.value = { presets: [], templates: [] }
   resources.value = []
   draft.value = []
+  baseVersion.value = null
+  conflict.value = false
+  conflictRefreshed.value = false
   selectedPresets.value = []
   selectedVersionId.value = ''
   changeNote.value = ''
@@ -99,6 +105,7 @@ async function load() {
     resources.value = files
     selectedVersionId.value = current.value?.id ?? ''
     draft.value = (current.value?.items ?? []).map(editable)
+    baseVersion.value = current.value?.version ?? null
   } catch (cause) {
     if (currentContext(owner)) loadError.value = errorText(cause)
   } finally {
@@ -244,21 +251,44 @@ async function publish() {
   const owner = context(), projectId = owner.projectId
   try {
     const published = await api<SpecVersion>(`${projectPath(projectId)}/spec/versions`, {
-      change_note: changeNote.value.trim(), items,
+      base_version: baseVersion.value, change_note: changeNote.value.trim(), items,
     })
     if (!currentContext(owner)) return
     versions.value = [published, ...versions.value.filter(item => item.id !== published.id)]
       .sort((a, b) => b.version - a.version)
     selectedVersionId.value = published.id
     draft.value = published.items.map(editable)
+    baseVersion.value = published.version
+    conflict.value = false
     changeNote.value = ''
     notice.value = `规范 v${published.version} 已发布并冻结。后续修改将发布为新版本。`
     emit('changed')
   } catch (cause) {
-    if (currentContext(owner)) error.value = errorText(cause)
+    if (currentContext(owner)) {
+      error.value = errorText(cause)
+      if (cause instanceof ApiError && cause.status === 409) { conflict.value = true; conflictRefreshed.value = false }
+    }
   } finally {
     if (currentContext(owner)) publishing.value = false
   }
+}
+
+async function refreshConflictVersion() {
+  const owner = context()
+  try {
+    const published = await api<SpecVersion[]>(`${projectPath(owner.projectId)}/spec/versions`)
+    if (!currentContext(owner)) return
+    versions.value = published.sort((a, b) => b.version - a.version)
+    selectedVersionId.value = current.value?.id ?? ''
+    conflictRefreshed.value = true
+    error.value = ''
+  } catch (cause) { if (currentContext(owner)) error.value = errorText(cause) }
+}
+function confirmMerge() {
+  baseVersion.value = current.value?.version ?? null
+  conflict.value = false
+  conflictRefreshed.value = false
+  notice.value = `已将草稿基准更新为 v${baseVersion.value}，请确认内容后发布。`
 }
 
 function selectFile(event: Event) {
@@ -358,10 +388,11 @@ async function upload() {
         <div class="panel-heading">
           <div>
             <h2 :id="`${prefix}-draft-title`">{{ current ? '起草下一版规范' : '起草首版规范' }}</h2>
-            <p class="muted">{{ current ? `草稿基于当前 v${current.version}，查看历史不会改变草稿。` : '勾选范例后加入条目，再按项目需要修改。' }}</p>
+            <p class="muted">{{ current ? `草稿基于 v${baseVersion ?? "无"}，查看历史不会改变草稿。` : '勾选范例后加入条目，再按项目需要修改。' }}</p>
           </div>
           <span class="tag">未发布草稿</span>
         </div>
+        <div v-if="conflict" class="notice" role="status"><p>草稿已保留。请刷新并查看最新版，手动合并后再确认更新草稿基准。</p><div class="toolbar"><button class="btn" type="button" @click="refreshConflictVersion">刷新最新版</button><button v-if="conflictRefreshed" class="btn" type="button" @click="confirmMerge">已合并，使用最新版作为基准</button></div></div>
 
         <section class="spec-assistant" :aria-labelledby="`${prefix}-assistant-title`" data-spec-assistant>
           <h3 :id="`${prefix}-assistant-title`">平台辅助起草</h3>

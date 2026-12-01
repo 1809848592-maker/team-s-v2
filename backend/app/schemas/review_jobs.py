@@ -14,6 +14,7 @@ class ReviewProgress(BaseModel):
     last_error: (
         Literal[
             "pipeline_not_ready",
+            "consent_required",
             "execution_error",
             "timeout",
             "lease_expired",

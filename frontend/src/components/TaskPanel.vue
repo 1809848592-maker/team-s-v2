@@ -6,6 +6,7 @@ import DeliveryReviewStatus from './DeliveryReviewStatus.vue'
 import DeliveryVersionBinding from './DeliveryVersionBinding.vue'
 import ModelDisclosureNotice from './ModelDisclosureNotice.vue'
 import ReviewReportPanel from './ReviewReportPanel.vue'
+import ReviewReadiness from './ReviewReadiness.vue'
 import { useReviewPolling } from '../composables/useReviewPolling'
 
 const props = defineProps<{ projectId: string; members: Member[]; accountId: string; initialModuleId?: string }>()
@@ -23,6 +24,7 @@ const disclosure = ref<ProjectModelDisclosure | null>(null), consentChecked = re
 const stage = ref('planning'), summary = ref(''), ai = ref(''), aiNote = ref(''), handoff = ref('')
 const deliveryFile = ref<File | null>(null), materialFile = ref<File | null>(null)
 const deliveryInput = ref<HTMLInputElement | null>(null), materialInput = ref<HTMLInputElement | null>(null)
+const pendingExternalModule = ref('')
 let loadSequence = 0, historySequence = 0, contextSequence = 0, mounted = true
 let initialSelectionApplied = false
 const currentModule = computed(() => modules.value.find(item => item.id === selectedId.value))
@@ -34,7 +36,9 @@ const ownDrafts = computed(() => drafts.value.filter(item => item.owner_id === p
 const pendingDrafts = computed(() => ownDrafts.value.filter(item => item.status === 'pending_confirmation'))
 const confirmedDrafts = computed(() => ownDrafts.value.filter(item => item.status === 'confirmed'))
 const canReport = computed(() => currentModule.value?.assignee_ids.includes(props.accountId) ?? false)
+const hasTaskInput = computed(() => !!(stage.value !== 'planning' || summary.value.trim() || ai.value || aiNote.value.trim() || handoff.value.trim() || deliveryFile.value || selectedDraftId.value))
 const busy = computed(() => reportBusy.value || deliveryBusy.value || materialBusy.value || !!confirmingDraftId.value || !!requestingResubmissionId.value || consentBusy.value)
+defineExpose({ navigationState: () => ({ dirty: hasTaskInput.value || !!materialFile.value || consentChecked.value, busy: busy.value }) })
 const { error: reviewError, refreshing: reviewRefreshing, retry: retryReview } = useReviewPolling({
   contextKey: () => `${props.projectId}:${props.accountId}:${selectedId.value}`,
   projectId: () => props.projectId,
@@ -185,7 +189,7 @@ async function acceptModelConsent() {
   try {
     const result = await api<ProjectModelDisclosure>(`${projectPath(owner.projectId)}/model-consent`, {disclosure_version:version})
     if (!current(owner)) return
-    disclosure.value = result; consentChecked.value = false; notice.value = '负责人知情同意已记录，本项目可启用 AI 审核。'; emit('changed')
+    disclosure.value = result; consentChecked.value = false; notice.value = '负责人知情同意已记录。审核仍需检查服务配置；已有失败任务需手动重试。'; emit('changed')
   } catch (error) {
     if (!current(owner)) return
     actionError.value = errorText(error)
@@ -209,18 +213,24 @@ async function uploadMaterial() {
 }
 watch(selectedDraftId, () => { draftAi.value = ''; draftAiNote.value = ''; actionError.value = '' })
 watch(selectedId, () => {
+  pendingExternalModule.value = ''
   selectedReportId.value = ''
   summary.value = ''; stage.value = 'planning'; ai.value = ''; aiNote.value = ''; handoff.value = ''
   deliveryFile.value = null; if (deliveryInput.value) deliveryInput.value.value = ''
   actionError.value = ''; notice.value = ''; void loadHistory()
   selectedDraftId.value = ''
 })
+watch(() => props.initialModuleId, (target) => {
+  if (!target || target === selectedId.value || !modules.value.some(item => item.id === target)) return
+  if (hasTaskInput.value || busy.value || loading.value) pendingExternalModule.value = target
+  else selectedId.value = target
+})
 watch(() => [props.projectId, props.accountId], () => {
   ++contextSequence; ++loadSequence; ++historySequence
   initialSelectionApplied = false
   modules.value = []; progress.value = []; deliveries.value = []; materials.value = []; drafts.value = []
   selectedReportId.value = ''
-  selectedId.value = ''; reports.value = []; materialFile.value = null
+  selectedId.value = ''; pendingExternalModule.value = ''; reports.value = []; materialFile.value = null
   selectedDraftId.value = ''; draftAi.value = ''; draftAiNote.value = ''; confirmingDraftId.value = ''
   reportBusy.value = false; deliveryBusy.value = false; materialBusy.value = false
   requestingResubmissionId.value = ''; disclosure.value = null; consentChecked.value = false; consentBusy.value = false
@@ -242,8 +252,9 @@ onBeforeUnmount(() => { mounted = false; ++contextSequence; ++loadSequence; ++hi
     <section v-if="disclosure" class="submission-disclosure" aria-label="交付数据外发告知">
       <ModelDisclosureNotice :notice="disclosure.notice"/>
       <p v-if="disclosure.project_consent" class="muted">项目负责人已于 {{ dateText(disclosure.project_consent.accepted_at) }} 确认知情同意。{{ disclosure.submission_acknowledged ? '你已阅读本版告知。' : '提交正式交付或确认智能体稿件时，将记录你已阅读本版告知。' }}</p>
-      <template v-else><p class="muted">本项目尚未启用 AI 审核。正式交付可保存；向 DeepSeek 外发前须由项目负责人确认知情同意。</p><form v-if="disclosure.can_consent" class="consent-form" @submit.prevent="acceptModelConsent"><label class="consent-checkbox"><input v-model="consentChecked" type="checkbox" :disabled="busy || loading">我已阅读并同意向 DeepSeek 外发审核数据，启用本项目 AI 审核。</label><button class="btn" :disabled="busy || loading || !consentChecked">{{ consentBusy ? '正在记录…' : '确认知情同意' }}</button></form><p v-else class="muted">请联系项目负责人确认；此操作由人负责。</p></template>
+      <template v-else><p class="muted">正式交付可保存；向 DeepSeek 外发前须由项目负责人确认知情同意。</p><form v-if="disclosure.can_consent" class="consent-form" @submit.prevent="acceptModelConsent"><label class="consent-checkbox"><input v-model="consentChecked" type="checkbox" :disabled="busy || loading">我已阅读并同意向 DeepSeek 外发审核数据。</label><button class="btn" :disabled="busy || loading || !consentChecked">{{ consentBusy ? '正在记录…' : '确认知情同意' }}</button></form><p v-else class="muted">请联系项目负责人确认；此操作由人负责。</p></template>
     </section>
+    <div v-if="pendingExternalModule" class="notice" role="status">目标任务：{{ moduleName(pendingExternalModule) }}。当前有未完成操作或未提交的内容，请处理后切换。 <button type="button" class="btn quiet" :disabled="busy || loading" @click="selectedId = pendingExternalModule">切换任务{{ hasTaskInput ? '（放弃当前未提交内容）' : '' }}</button> <button type="button" class="btn quiet" @click="pendingExternalModule = ''">留在当前任务</button></div>
     <div v-if="modules.length" class="field module-picker"><label for="task-module">当前任务</label><select id="task-module" v-model="selectedId" :disabled="busy || loading"><option v-for="module in modules" :key="module.id" :value="module.id">{{ module.name }}</option></select></div>
     <p v-else-if="!loading && !loadError" class="empty">尚未发布分工模块。负责人发布方案后，任务会显示在这里。</p>
     <section class="subsection private-drafts" aria-labelledby="draft-title">
@@ -258,6 +269,7 @@ onBeforeUnmount(() => { mounted = false; ++contextSequence; ++loadSequence; ++hi
         <template v-else>
           <button v-if="selectedDraftId !== draft.id" class="btn" :disabled="busy || loading" @click="selectedDraftId = draft.id">填写声明并确认</button>
           <form v-else class="stack draft-confirm-form" @submit.prevent="confirmDraft(draft)">
+            <ReviewReadiness :disclosure="disclosure" />
             <div class="field"><label :for="`draft-ai-${draft.id}`">AI 参与声明</label><select :id="`draft-ai-${draft.id}`" v-model="draftAi" required :disabled="busy || loading"><option disabled value="">请选择</option><option v-for="(label, value) in aiLabels" :key="value" :value="value">{{ label }}</option></select></div>
             <div class="field"><label :for="`draft-ai-note-${draft.id}`">AI 参与说明（选填）</label><textarea :id="`draft-ai-note-${draft.id}`" v-model="draftAiNote" maxlength="2000" rows="2" :disabled="busy || loading" /></div>
             <p class="muted">确认后会绑定当前最新方案和规范，作为正式交付提交。</p>
@@ -265,7 +277,7 @@ onBeforeUnmount(() => { mounted = false; ++contextSequence; ++loadSequence; ++hi
           </form>
         </template>
       </article></div>
-      <details v-if="confirmedDrafts.length" class="confirmed-drafts"><summary>已确认的交付稿（{{ confirmedDrafts.length }}）</summary><article v-for="draft in confirmedDrafts" :key="draft.id" class="record draft-record" :data-draft-id="draft.id"><div class="toolbar"><a :href="draft.download_url" download>{{ draft.filename }}（原稿）</a><span class="tag">已确认提交</span></div><p class="muted">{{ draft.agent_name }} 代表你上传 · {{ moduleName(draft.module_id) }} · 确认于 {{ dateText(draft.confirmed_at) }}</p><p v-if="draft.handoff_note" class="pre-wrap">交接说明：{{ draft.handoff_note }}</p><a v-if="draftDelivery(draft)" :href="draftDelivery(draft)!.download_url" download>下载正式交付 v{{ draftDelivery(draft)!.version }} · 已提交</a><DeliveryReviewStatus :status="draftDelivery(draft)?.review_status" :progress="draftDelivery(draft)?.review_progress" /></article></details>
+      <details v-if="confirmedDrafts.length" class="confirmed-drafts"><summary>已确认的交付稿（{{ confirmedDrafts.length }}）</summary><article v-for="draft in confirmedDrafts" :key="draft.id" class="record draft-record" :data-draft-id="draft.id"><div class="toolbar"><a :href="draft.download_url" download>{{ draft.filename }}（原稿）</a><span class="tag">已确认提交</span></div><p class="muted">{{ draft.agent_name }} 代表你上传 · {{ moduleName(draft.module_id) }} · 确认于 {{ dateText(draft.confirmed_at) }}</p><p v-if="draft.handoff_note" class="pre-wrap">交接说明：{{ draft.handoff_note }}</p><a v-if="draftDelivery(draft)" :href="draftDelivery(draft)!.download_url" download>下载正式交付 v{{ draftDelivery(draft)!.version }} · 已提交</a><DeliveryReviewStatus :status="draftDelivery(draft)?.review_status" :progress="draftDelivery(draft)?.review_progress" :consent-missing="disclosure ? !disclosure.project_consent : null" /></article></details>
     </section>
     <template v-if="currentModule">
       <div class="task-context">
@@ -282,7 +294,9 @@ onBeforeUnmount(() => { mounted = false; ++contextSequence; ++loadSequence; ++hi
           <button class="btn primary" :disabled="busy || loading || !summary.trim()">{{ reportBusy ? '正在记录…' : '记录进度' }}</button>
         </form>
         <form class="record stack" @submit.prevent="submitDelivery">
-          <h3>提交正式交付</h3><div class="field"><label for="delivery-file">交付文件</label><input id="delivery-file" ref="deliveryInput" type="file" required :disabled="busy || loading" @change="deliveryFile = fileFrom($event)"></div>
+          <h3>提交正式交付</h3>
+          <ReviewReadiness :disclosure="disclosure" />
+          <div class="field"><label for="delivery-file">交付文件</label><input id="delivery-file" ref="deliveryInput" type="file" required :disabled="busy || loading" @change="deliveryFile = fileFrom($event)"></div>
           <div class="field"><label for="delivery-ai">AI 参与声明</label><select id="delivery-ai" v-model="ai" required :disabled="busy || loading"><option disabled value="">请选择</option><option v-for="(label, value) in aiLabels" :key="value" :value="value">{{ label }}</option></select></div>
           <div class="field"><label for="delivery-ai-note">AI 参与说明（选填）</label><textarea id="delivery-ai-note" v-model="aiNote" maxlength="2000" rows="2" :disabled="busy || loading" /></div>
           <div class="field"><label for="delivery-handoff">交接说明（选填）</label><textarea id="delivery-handoff" v-model="handoff" maxlength="10000" rows="3" :disabled="busy || loading" /></div>
@@ -291,14 +305,14 @@ onBeforeUnmount(() => { mounted = false; ++contextSequence; ++loadSequence; ++hi
         </form>
       </div>
       <p v-else class="muted">只有该模块的负责人可以回报进度、提交正式交付。</p>
-      <section class="subsection" aria-labelledby="delivery-history-title"><h3 id="delivery-history-title">正式交付版本</h3><p v-if="!currentDeliveries.length" class="empty">该任务还没有正式交付。</p><div class="stack"><article v-for="delivery in currentDeliveries" :key="delivery.id" class="record"><div class="toolbar"><a :href="delivery.download_url" download>{{ delivery.filename }}</a><span class="tag">v{{ delivery.version }} · 已提交</span></div><DeliveryReviewStatus :status="delivery.review_status" :progress="delivery.review_progress" /><button class="btn quiet" type="button" :aria-expanded="selectedReportId === delivery.id" :data-view-review="delivery.id" @click="openReport(delivery.id)">查看审核报告</button><DeliveryVersionBinding :delivery="delivery" :members="members" :disabled="busy || loading" :requesting="requestingResubmissionId === delivery.id" @request="requestResubmission(delivery)" /><p class="muted">{{ name(delivery.submitted_by) }} · {{ dateText(delivery.submitted_at) }} · {{ sizeText(delivery.size) }}</p><p>{{ aiLabels[delivery.ai_participation] }}<span v-if="delivery.ai_note">：{{ delivery.ai_note }}</span></p><p v-if="delivery.handoff_note" class="pre-wrap">交接说明：{{ delivery.handoff_note }}</p><details><summary>绑定版本与文件校验</summary><dl class="binding-grid"><dt>方案版本</dt><dd>{{ delivery.plan_version_id }}</dd><dt>规范版本</dt><dd>{{ delivery.spec_version_id }}</dd><dt>SHA256</dt><dd>{{ delivery.sha256 }}</dd></dl></details></article></div></section>
+      <section class="subsection" aria-labelledby="delivery-history-title"><h3 id="delivery-history-title">正式交付版本</h3><p v-if="!currentDeliveries.length" class="empty">该任务还没有正式交付。</p><div class="stack"><article v-for="delivery in currentDeliveries" :key="delivery.id" class="record"><div class="toolbar"><a :href="delivery.download_url" download>{{ delivery.filename }}</a><span class="tag">v{{ delivery.version }} · 已提交</span></div><DeliveryReviewStatus :status="delivery.review_status" :progress="delivery.review_progress" :consent-missing="disclosure ? !disclosure.project_consent : null" /><button class="btn quiet" type="button" :aria-expanded="selectedReportId === delivery.id" :data-view-review="delivery.id" @click="openReport(delivery.id)">查看审核报告</button><DeliveryVersionBinding :delivery="delivery" :members="members" :disabled="busy || loading" :requesting="requestingResubmissionId === delivery.id" @request="requestResubmission(delivery)" /><p class="muted">{{ name(delivery.submitted_by) }} · {{ dateText(delivery.submitted_at) }} · {{ sizeText(delivery.size) }}</p><p>{{ aiLabels[delivery.ai_participation] }}<span v-if="delivery.ai_note">：{{ delivery.ai_note }}</span></p><p v-if="delivery.handoff_note" class="pre-wrap">交接说明：{{ delivery.handoff_note }}</p><details><summary>绑定版本与文件校验</summary><dl class="binding-grid"><dt>方案版本</dt><dd>{{ delivery.plan_version_id }}</dd><dt>规范版本</dt><dd>{{ delivery.spec_version_id }}</dd><dt>SHA256</dt><dd>{{ delivery.sha256 }}</dd></dl></details></article></div></section>
       <details class="subsection progress-history"><summary>全部进度记录</summary><p v-if="historyLoading" class="muted" role="status">正在读取进度…</p><p v-if="historyError" class="error" role="alert">{{ historyError }} <button class="btn quiet" @click="loadHistory()">重试</button></p><p v-if="!reports.length && !historyLoading && !historyError" class="empty">还没有进度记录。</p><ol class="report-list"><li v-for="item in reports" :key="item.id"><strong>{{ stageLabels[item.stage] }}</strong><p class="pre-wrap">{{ item.summary }}</p><span class="muted">{{ progressSource(item) }} · {{ dateText(item.created_at) }}</span></li></ol></details>
     </template>
-    <details v-if="archivedDeliveries.length" class="subsection"><summary>已移除模块的历史交付（{{ archivedDeliveries.length }}）</summary><article v-for="delivery in archivedDeliveries" :key="delivery.id" class="record archived-delivery"><div class="toolbar"><a :href="delivery.download_url" download>{{ delivery.filename }}</a><span class="tag">v{{ delivery.version }} · 已提交</span></div><DeliveryReviewStatus :status="delivery.review_status" :progress="delivery.review_progress" /><button class="btn quiet" type="button" :aria-expanded="selectedReportId === delivery.id" :data-view-review="delivery.id" @click="openReport(delivery.id)">查看审核报告</button><DeliveryVersionBinding :delivery="delivery" :members="members" :disabled="busy || loading" :requesting="requestingResubmissionId === delivery.id" @request="requestResubmission(delivery)" /><p class="muted">模块 {{ delivery.module_id }} · {{ name(delivery.submitted_by) }} · {{ dateText(delivery.submitted_at) }}</p><p>{{ aiLabels[delivery.ai_participation] }}<span v-if="delivery.ai_note">：{{ delivery.ai_note }}</span></p><p v-if="delivery.handoff_note" class="pre-wrap">交接说明：{{ delivery.handoff_note }}</p><p class="muted binding-text">方案 {{ delivery.plan_version_id }} · 规范 {{ delivery.spec_version_id }}</p></article></details>
+    <details v-if="archivedDeliveries.length" class="subsection"><summary>已移除模块的历史交付（{{ archivedDeliveries.length }}）</summary><article v-for="delivery in archivedDeliveries" :key="delivery.id" class="record archived-delivery"><div class="toolbar"><a :href="delivery.download_url" download>{{ delivery.filename }}</a><span class="tag">v{{ delivery.version }} · 已提交</span></div><DeliveryReviewStatus :status="delivery.review_status" :progress="delivery.review_progress" :consent-missing="disclosure ? !disclosure.project_consent : null" /><button class="btn quiet" type="button" :aria-expanded="selectedReportId === delivery.id" :data-view-review="delivery.id" @click="openReport(delivery.id)">查看审核报告</button><DeliveryVersionBinding :delivery="delivery" :members="members" :disabled="busy || loading" :requesting="requestingResubmissionId === delivery.id" @request="requestResubmission(delivery)" /><p class="muted">模块 {{ delivery.module_id }} · {{ name(delivery.submitted_by) }} · {{ dateText(delivery.submitted_at) }}</p><p>{{ aiLabels[delivery.ai_participation] }}<span v-if="delivery.ai_note">：{{ delivery.ai_note }}</span></p><p v-if="delivery.handoff_note" class="pre-wrap">交接说明：{{ delivery.handoff_note }}</p><p class="muted binding-text">方案 {{ delivery.plan_version_id }} · 规范 {{ delivery.spec_version_id }}</p></article></details>
     <section v-if="selectedReport" ref="reportElement" class="subsection review-report-section" aria-label="选定交付的审核报告">
       <div class="toolbar"><h3>审核报告 · {{ selectedReport.filename }} · v{{ selectedReport.version }}</h3><button class="btn quiet" type="button" @click="selectedReportId = ''">关闭报告</button></div>
       <p class="muted">{{ name(selectedReport.submitted_by) }} · {{ dateText(selectedReport.submitted_at) }} · {{ moduleName(selectedReport.module_id) }}</p>
-      <ReviewReportPanel :key="`${projectId}:${accountId}:${selectedReport.id}`" :project-id="projectId" :account-id="accountId" :delivery="selectedReport" :members="members" @changed="reviewChanged" @open-delivery="openReport" />
+      <ReviewReportPanel :key="`${projectId}:${accountId}:${selectedReport.id}`" :project-id="projectId" :account-id="accountId" :delivery="selectedReport" :members="members" :consent-missing="disclosure ? !disclosure.project_consent : null" @changed="reviewChanged" @open-delivery="openReport" />
     </section>
     <section class="subsection materials" aria-labelledby="material-title"><div class="panel-heading"><div><h3 id="material-title">共享材料</h3><p class="muted">供全体项目成员查阅，与正式交付分开保存。</p></div></div><form class="material-form" @submit.prevent="uploadMaterial"><div class="field"><label for="material-file">上传共享材料</label><input id="material-file" ref="materialInput" type="file" required :disabled="busy || loading" @change="materialFile = fileFrom($event)"></div><button class="btn" :disabled="busy || loading || !materialFile">{{ materialBusy ? '正在上传…' : '上传材料' }}</button></form><p v-if="!materials.length && !loading && !loadError" class="empty">还没有共享材料，项目成员均可上传。</p><ul class="material-list"><li v-for="material in materials" :key="material.id"><a :href="material.download_url" download>{{ material.filename }}</a><span class="muted">{{ name(material.uploaded_by) }} · {{ dateText(material.uploaded_at) }} · {{ sizeText(material.size) }}</span></li></ul></section>
   </section>

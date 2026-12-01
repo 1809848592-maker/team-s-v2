@@ -16,6 +16,7 @@ from app.models.immutable import SnapshotImmutableError
 
 def specification(note="发布团队规范"):
     return {
+        "base_version": None,
         "change_note": note,
         "items": [
             {
@@ -59,9 +60,14 @@ def specification(note="发布团队规范"):
 
 
 def publish_spec(client, project_id, payload=None):
+    current = client.get(f"/api/projects/{project_id}/spec/versions")
+    payload = deepcopy(payload or specification())
+    payload["base_version"] = (
+        current.json()[0]["version"] if current.status_code == 200 and current.json() else None
+    )
     response = client.post(
         f"/api/projects/{project_id}/spec/versions",
-        json=payload or specification(),
+        json=payload,
         headers=CSRF_HEADERS,
     )
     assert response.status_code == 201
@@ -201,31 +207,30 @@ def test_spec_read_and_publish_permissions_cannot_be_bypassed_with_foreign_versi
     assert leader.get(f"{path}/versions").json() == [version]
 
 
-def test_concurrent_spec_publications_allocate_distinct_contiguous_versions(auth_environment):
+def test_concurrent_publications_from_same_baseline_allow_only_one(auth_environment):
     leader = auth_environment.client
-    leader_id = register(leader, "leader").json()["id"]
+    register(leader, "leader")
     project = create_project(leader)
-    second_leader = auth_environment.make_client()
-    second_id = register(second_leader, "second-leader").json()["id"]
-    assert accept(second_leader, invite(leader, project["id"], "leader")).status_code == 200
+    second = auth_environment.make_client()
+    register(second, "second-leader")
+    assert accept(second, invite(leader, project["id"], "leader")).status_code == 200
     barrier = Barrier(2)
+    path = f"/api/projects/{project['id']}/spec/versions"
 
-    def concurrently_publish(client, note):
+    def publish_from_initial(client, note):
+        payload = specification(note)
         barrier.wait(timeout=5)
-        return publish_spec(client, project["id"], specification(note))
+        return client.post(path, json=payload, headers=CSRF_HEADERS)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [
-            executor.submit(concurrently_publish, leader, "第一位负责人发布"),
-            executor.submit(concurrently_publish, second_leader, "第二位负责人发布"),
-        ]
-        versions = [future.result(timeout=10) for future in futures]
-    assert sorted(item["version"] for item in versions) == [1, 2]
-    assert len({item["id"] for item in versions}) == 2
-    assert {item["change_note"]: item["published_by"] for item in versions} == {
-        "第一位负责人发布": leader_id,
-        "第二位负责人发布": second_id,
-    }
+        responses = [future.result(timeout=10) for future in [
+            executor.submit(publish_from_initial, leader, "第一位负责人发布"),
+            executor.submit(publish_from_initial, second, "第二位负责人发布"),
+        ]]
+    assert sorted(response.status_code for response in responses) == [201, 409]
+    versions = leader.get(path).json()
+    assert len(versions) == 1
+    assert versions[0]["version"] == 1
 
 
 def test_invalid_spec_shapes_and_duplicate_numbers_do_not_consume_versions(auth_environment):

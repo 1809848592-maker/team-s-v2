@@ -11,6 +11,10 @@ from app.services import notifications, resources
 from app.services.projects import ProjectNotFoundError, require_member
 
 
+class SpecVersionConflictError(Exception):
+    pass
+
+
 class SpecNotFoundError(Exception):
     pass
 
@@ -67,6 +71,9 @@ def publish_spec(
     if project is None:
         raise ProjectNotFoundError
     previous = get_latest_spec(db, project_id)
+    if publication.base_version != (previous.version if previous is not None else None):
+        raise SpecVersionConflictError
+
     for resource_id in {item.template_resource_id for item in publication.items} - {None}:
         try:
             resources.resolve_resource(db, project_id, user_id, resource_id)

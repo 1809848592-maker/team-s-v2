@@ -29,6 +29,7 @@ class SpecItem(SpecSchema):
 
 
 class SpecPublish(SpecSchema):
+    base_version: int | None = Field(ge=1, strict=True)
     change_note: RequiredText = Field(max_length=2000)
     items: list[SpecItem] = Field(min_length=1, max_length=500)
 

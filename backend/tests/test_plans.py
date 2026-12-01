@@ -16,6 +16,7 @@ from app.models.immutable import SnapshotImmutableError
 
 def publication(change_note="发布整体研究方案"):
     return {
+        "base_version": None,
         "change_note": change_note,
         "content": {
             "research_question": "人机混合科研团队如何保留交接信息？",
@@ -37,9 +38,14 @@ def publication(change_note="发布整体研究方案"):
 
 
 def publish(client, project_id, payload=None):
+    current = client.get(f"/api/projects/{project_id}/plan/versions")
+    payload = deepcopy(payload or publication())
+    payload["base_version"] = (
+        current.json()[0]["version"] if current.status_code == 200 and current.json() else None
+    )
     response = client.post(
         f"/api/projects/{project_id}/plan/versions",
-        json=payload or publication(),
+        json=payload,
         headers=CSRF_HEADERS,
     )
     assert response.status_code == 201
@@ -185,37 +191,30 @@ def test_only_leaders_publish_and_members_cannot_read_other_projects_versions(au
     assert leader.get(f"{path}/versions").json() == [version]
 
 
-def test_concurrent_leader_publications_allocate_distinct_contiguous_versions(auth_environment):
+def test_concurrent_publications_from_same_baseline_allow_only_one(auth_environment):
     leader = auth_environment.client
-    leader_identity = register(leader, "leader").json()
+    register(leader, "leader")
     project = create_project(leader)
-    second_leader = auth_environment.make_client()
-    second_identity = register(second_leader, "second-leader").json()
-    assert accept(second_leader, invite(leader, project["id"], "leader")).status_code == 200
+    second = auth_environment.make_client()
+    register(second, "second-leader")
+    assert accept(second, invite(leader, project["id"], "leader")).status_code == 200
     barrier = Barrier(2)
+    path = f"/api/projects/{project['id']}/plan/versions"
 
-    def concurrent_publish(client, note):
+    def publish_from_initial(client, note):
+        payload = publication(note)
         barrier.wait(timeout=5)
-        return publish(client, project["id"], publication(note))
+        return client.post(path, json=payload, headers=CSRF_HEADERS)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [
-            executor.submit(concurrent_publish, leader, "第一位负责人发布"),
-            executor.submit(concurrent_publish, second_leader, "第二位负责人发布"),
-        ]
-        versions = [future.result(timeout=10) for future in futures]
-    assert sorted(version["version"] for version in versions) == [1, 2]
-    assert len({version["id"] for version in versions}) == 2
-    ordered = leader.get(f"/api/projects/{project['id']}/plan/versions").json()
-    assert [version["version"] for version in ordered] == [2, 1]
-    assert {version["change_note"] for version in ordered} == {
-        "第一位负责人发布",
-        "第二位负责人发布",
-    }
-    assert {version["change_note"]: version["published_by"] for version in ordered} == {
-        "第一位负责人发布": leader_identity["id"],
-        "第二位负责人发布": second_identity["id"],
-    }
+        responses = [future.result(timeout=10) for future in [
+            executor.submit(publish_from_initial, leader, "第一位负责人发布"),
+            executor.submit(publish_from_initial, second, "第二位负责人发布"),
+        ]]
+    assert sorted(response.status_code for response in responses) == [201, 409]
+    versions = leader.get(path).json()
+    assert len(versions) == 1
+    assert versions[0]["version"] == 1
 
 
 def test_publication_events_reference_the_exact_immutable_version(auth_environment):

@@ -116,7 +116,9 @@ def test_leader_can_draft_before_plan_spec_or_delivery_and_one_call_is_fully_acc
     assert set(result) == {"request_id", "call_id", "instruction_version", "items"}
     assert str(result["request_id"]) == str(result["call_id"]) == body["request_id"]
     assert result["items"] == DRAFT_OUTPUT["items"] and len(attempts) == 1
-    SpecPublish.model_validate({"change_note": "负责人稍后修改并发布", "items": result["items"]})
+    SpecPublish.model_validate(
+        {"base_version": None, "change_note": "负责人稍后修改并发布", "items": result["items"]}
+    )
     assert count(auth_environment, SpecVersion) == 0
     no_business_versions(auth_environment)
     with auth_environment.sessions() as db:
